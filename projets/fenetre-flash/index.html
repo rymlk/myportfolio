@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fenêtre Flash | League of Legends</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101922;color:#f5f2e7;font:1rem/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:clamp(18px,5vw,52px)}h1{font:clamp(3rem,9vw,5rem)/1 Georgia,serif;margin:.3em 0;color:#ffe4a0}p,label{color:#bfd0d7}section{border-top:1px solid #43505a;padding:16px 0;display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:12px}h2{font-size:1.15rem;margin:0}output{display:block;color:#ffdb80;font:600 1.65rem monospace}input,button{font:inherit;border:1px solid #667783;border-radius:6px;padding:8px}input{width:5em;background:#172633;color:white}button{background:#ffdf92;color:#151c23;cursor:pointer;min-height:44px}button:focus-visible,input:focus-visible{outline:3px solid #77d5eb}button.secondary{color:#dbe7eb;background:transparent}footer{margin-top:24px;color:#a6bbc5}small{color:#91d2dc}@media(max-width:480px){section{grid-template-columns:1fr auto}section label{grid-row:2;grid-column:1/-1}section button{grid-row:1;grid-column:2}}
+</style>
+<main>
+<small>LEAGUE OF LEGENDS · FAILLE DE L’INVOCATEUR</small>
+<h1>Fenêtre Flash</h1>
+<p>Quand un adversaire utilise son Flash, lance son chrono. Ajuste son accélération de sorts d’invocateur si tu la connais.</p>
+<div id="roles"></div>
+<button class="secondary" id="reset">Nouvelle partie</button>
+<footer>Suivi manuel sur cet appareil. Projet indépendant de Riot Games.</footer>
+</main>
+<script>
+const roles = ['Top', 'Jungle', 'Mid', 'ADC', 'Support'];
+const key = 'fenetre-flash-v1';
+let saved;
+try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+const state = roles.map((role, index) => {
+  const item = saved?.[index];
+  return {
+    haste: Number.isInteger(item?.haste) && item.haste >= 0 && item.haste <= 200 ? item.haste : 0,
+    used: Number.isFinite(item?.used) ? item.used : 0
+  };
+});
+function save() {
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+}
+function remaining(item, now) {
+  return Math.max(0, Math.ceil((item.used + 300000 / (1 + item.haste / 100) - now) / 1000));
+}
+function format(seconds) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+const rows = roles.map((role, index) => {
+  const row = document.createElement('section');
+  row.innerHTML = '<div><h2></h2><output></output></div><label>Accélération <input type="number" min="0" max="200" step="1"></label><button></button>';
+  row.querySelector('h2').textContent = role;
+  const input = row.querySelector('input');
+  const button = row.querySelector('button');
+  const output = row.querySelector('output');
+  output.setAttribute('aria-live', 'off');
+  input.setAttribute('aria-label', 'Accélération de ' + role);
+  input.value = state[index].haste;
+  input.onchange = () => {
+    if (input.value && input.validity.valid) state[index].haste = input.valueAsNumber;
+    input.value = state[index].haste;
+    save();
+    render();
+  };
+  button.onclick = () => {
+    state[index].used = remaining(state[index], Date.now()) ? 0 : Date.now();
+    save();
+    render();
+  };
+  document.querySelector('#roles').append(row);
+  return {input, button, output};
+});
+function render() {
+  const now = Date.now();
+  rows.forEach(({output, button}, index) => {
+    const seconds = remaining(state[index], now);
+    output.textContent = seconds ? format(seconds) : 'Prêt';
+    button.textContent = seconds ? 'Annuler' : 'Flash utilisé';
+    button.classList.toggle('secondary', seconds > 0);
+    button.setAttribute('aria-label', button.textContent + ' · ' + roles[index]);
+  });
+}
+document.querySelector('#reset').onclick = () => {
+  if (!confirm('Effacer les cinq chronos et leurs réglages ?')) return;
+  state.forEach((item, index) => {
+    item.used = item.haste = 0;
+    rows[index].input.value = 0;
+  });
+  save();
+  render();
+};
+render();
+setInterval(render, 500);
+</script>
+</html>
