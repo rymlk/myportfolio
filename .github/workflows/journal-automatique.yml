@@ -1,0 +1,38 @@
+name: Journal automatique quotidien
+on:
+  schedule:
+    - cron: '37 9 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/journal-automatique.yml'
+permissions:
+  contents: write
+concurrency:
+  group: journal-automatique
+  cancel-in-progress: false
+jobs:
+  journal:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - name: Enregistrer le passage quotidien
+        shell: bash
+        run: |
+          set -euo pipefail
+          day=$(TZ=Europe/Paris date +%F)
+          prefix="Journal automatique $day"
+          if git log -1 --format=%s --fixed-strings --grep="$prefix" | grep -q .; then
+            exit 0
+          fi
+          git config user.name rymlk
+          git config user.email 122675140+rymlk@users.noreply.github.com
+          count=$(shuf -i 3-20 -n 1)
+          for ((i=1; i<=count; i++)); do
+            git -c commit.gpgsign=false commit --allow-empty -m "$prefix ($i/$count)"
+          done
+          git push origin HEAD:"$GITHUB_REF_NAME"
