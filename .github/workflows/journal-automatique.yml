@@ -2,6 +2,12 @@ name: Journal automatique quotidien
 on:
   schedule:
     - cron: '37 9 * * *'
+    - cron: '30 16 * * *'
+      timezone: Europe/Paris
+    - cron: '40 16 * * *'
+      timezone: Europe/Paris
+    - cron: '50 16 * * *'
+      timezone: Europe/Paris
   workflow_dispatch:
   push:
     paths:
@@ -21,17 +27,25 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       - name: Enregistrer le passage quotidien
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
         shell: bash
         run: |
           set -euo pipefail
           day=$(TZ=Europe/Paris date +%F)
           prefix="Journal automatique $day"
+          count=$(shuf -i 3-20 -n 1)
+          case "$SCHEDULE" in
+            "30 16 * * *"|"40 16 * * *"|"50 16 * * *")
+              prefix="Journal automatique après-midi $day 16h${SCHEDULE%% *}"
+              count=1
+              ;;
+          esac
           if git log -1 --format=%s --fixed-strings --grep="$prefix" | grep -q .; then
             exit 0
           fi
           git config user.name rymlk
           git config user.email 122675140+rymlk@users.noreply.github.com
-          count=$(shuf -i 3-20 -n 1)
           for ((i=1; i<=count; i++)); do
             git -c commit.gpgsign=false commit --allow-empty -m "$prefix ($i/$count)"
           done
